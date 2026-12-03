@@ -1,0 +1,44 @@
+# Lab 10 — runner preflight (supplied). Before class, on a new branch: copy this file to
+# .github/workflows/preflight.yml, commit, push the branch and open a pull request. The
+# pull request starts this workflow on your self-hosted runner (runner "Idle", Compose
+# stack up). Every step should be green; then close the pull request without merging.
+# It needs only what exists at the Lab 09 exit: no registry code, no registered model.
+# Re-run it later from the Actions tab (the run → Re-run jobs) or with
+# `gh workflow run preflight.yml --ref preflight` while the branch is on GitHub.
+#
+# Based on the preflight that passed in probe P10-E (2026-12-02) on a Windows runner.
+# Default shell there: Windows PowerShell 5.1 (no `pwsh`). In PowerShell 5.1 `curl` and
+# `where` are aliases of other commands, so the steps call `curl.exe` and `where.exe`.
+# Start the runner from a new PowerShell window with no virtual environment active
+# (`.\run.cmd`): the runner inherits that window's PATH and VIRTUAL_ENV.
+
+name: Runner preflight
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  preflight:
+    runs-on: self-hosted
+    timeout-minutes: 20
+    env:
+      MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell and environment
+        run: |
+          echo "PSVersion=$($PSVersionTable.PSVersion) PSEdition=$($PSVersionTable.PSEdition)"
+          echo "VIRTUAL_ENV=$env:VIRTUAL_ENV (should be empty)"
+      - name: Is uv on PATH?
+        run: |
+          where.exe uv
+          uv --version
+          uv cache dir
+      - name: MLflow health
+        run: curl.exe -sS -f -w " [HTTP %{http_code}]\n" http://127.0.0.1:5000/health
+      - name: uv sync --locked (every self-hosted job does this; checkout removes .venv)
+        run: uv sync --locked
+      - name: Imports (the project package and MLflow; the registry package arrives in E2)
+        run: uv run --locked python -c "import highrev, mlflow; print('imports ok, mlflow', mlflow.__version__)"
