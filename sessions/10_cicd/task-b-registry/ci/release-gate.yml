@@ -1,0 +1,32 @@
+# Lab 10 E5 — the release gate (TODO 3: merge this into .github/workflows/lab07.yml).
+#
+# 1. Add the job below under `jobs:`, at the same indentation as `validate:`.
+# 2. TODO 3: make the `image` job wait for it. Change its `needs: validate` so that
+#    an image is built only when BOTH the software checks and the release gate pass.
+#    (Then `deploy`, which needs `image`, waits as well.)
+#
+# This job runs on YOUR self-hosted runner (Before class: register it on this private
+# repository and start it; GitHub shows it as "Idle"). It asks the live MLflow of your
+# Compose stack whether lab07/model is the approved champion. If your machine is off,
+# the job waits in the queue (no log until the runner returns). If the stack is off, it
+# fails with exit 3: "unreachable: MLflow at http://127.0.0.1:5000 did not answer (...);
+# is the Compose stack up?". A refusal by the registry exits 1 with "refused: ...".
+# The other jobs keep running on GitHub's runners.
+#
+# The commands work in Windows PowerShell 5.1 (the Windows runner's default shell; no
+# `pwsh`) and in bash. In PowerShell 5.1 `curl` and `where` are aliases: if you add
+# steps, call `curl.exe` and `where.exe`. Each run starts with `uv sync` (18-27 s in the
+# probe with a warm uv cache), because actions/checkout removes the previous .venv.
+
+  release-gate:
+    runs-on: self-hosted
+    timeout-minutes: 15
+    env:
+      MLFLOW_TRACKING_URI: http://127.0.0.1:5000
+      MLFLOW_HTTP_REQUEST_MAX_RETRIES: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install existing project environment
+        run: uv sync --locked
+      - name: Ask the registry - is lab07/model the approved champion?
+        run: uv run --locked python -m highrev.registry check-release
