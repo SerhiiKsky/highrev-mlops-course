@@ -119,7 +119,7 @@ The full project this course builds is laid out below. The starter has the first
 | `src/highrev/serving/api.py`, `ui.py` | no | session 8 | a pickle and a Slack message |
 | `Dockerfile`, `compose.yaml` | no | session 9 | "works on my machine" |
 | `.github/workflows/` | no | session 10 | manual testing before release |
-| `src/highrev/monitoring/`, Evidently reports, retrain signal | no | session 11 | finding out from the business |
+| Batch predictions and monitoring of the traffic the API served | no | session 11 | a healthy service with a wrong model |
 | `k8s/`, `kubeflow/` | no | session 12 | one server, one team |
 
 ## Syllabus
@@ -140,7 +140,7 @@ ungraded research and preparation for concepts discussed in class. Briefs appear
 | 8 | Serving with FastAPI | "A backend engineer asks for the prediction contract." | week 8 |
 | 9 | Docker | "The endpoint works locally, not on the host." | week 9 |
 | 10 | CI/CD with GitHub Actions | "A bad model passed unit tests and was deployed." | week 10 |
-| 11 | Monitoring and retraining | "Inputs drifted. Should we retrain?" | week 11 |
+| 11 | Monitoring served traffic | "The service is healthy. Is the model still right?" | week 11 |
 | 12 | Kubernetes and Kubeflow | "Ten teams need isolated, repeatable training jobs." | week 12 |
 
 ## The Project and Grading
