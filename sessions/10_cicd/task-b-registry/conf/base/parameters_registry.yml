@@ -1,0 +1,16 @@
+# Lab 10 registry and quality gate. Kedro also loads this file (pattern parameters*);
+# the keys mlflow and quality_gate must not exist in parameters.yml.
+# The tracking server comes from MLFLOW_TRACKING_URI, not from this file.
+mlflow:
+  experiment: lab10-registry
+  registered_model: highrev-autogluon
+  alias: champion
+
+# Read by your Lab 06 gate_reasons. DRAFT values (to probe, P10-B): lab07-v1
+# recorded validation ROC AUC 0.7254, p95 46 ms, 3 992 463 bytes on the instructor
+# machine; your own numbers differ. You may change a limit only with a written reason.
+quality_gate:
+  min_validation_roc_auc: 0.70     # absolute floor on the Lab 06 validation partition
+  max_auc_drop: 0.01               # allowed drop against the current champion
+  max_artifact_bytes: 50000000     # the predictor folder without lab07-model.json
+  max_predict_p95_ms: 200          # batch-of-32 p95 latency recorded by lab07.train
