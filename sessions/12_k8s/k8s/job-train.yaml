@@ -1,0 +1,63 @@
+# Supplied. One training-and-promotion run as a Job: the init container trains a candidate model,
+# the main container registers it, runs the quality gate and, if approved, deploys it to the API.
+# Before each run set VARIANT and CANDIDATE below (the one place to edit), then:
+#   kubectl delete job train --ignore-not-found; kubectl apply -f k8s/job-train.yaml
+# A CANDIDATE name is used once: it is both the model version and the folder /serving/models/<name>.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: train
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+spec:
+  backoffLimit: 0            # no retry: a retry meets the same name and fails
+  activeDeadlineSeconds: 300 # a run takes seconds; five minutes means something hangs
+  template:
+    metadata:
+      labels: {app.kubernetes.io/part-of: highrev}
+    spec:
+      restartPolicy: Never
+      # Runs first and must succeed. It is skipped when the model folder exists already.
+      initContainers:
+        - name: train
+          image: highrev-autogluon:local
+          imagePullPolicy: Never
+          securityContext: {runAsUser: 0}   # the image's own user cannot write /serving
+          envFrom: [{configMapRef: {name: highrev-env}}]
+          env: &candidate
+            - {name: VARIANT, value: D}             # the model variant to train (your Lab 10 assignment lists them)
+            - {name: CANDIDATE, value: lab12-D-1}   # a new name for every run: lab12-<variant>-<number>
+          workingDir: /workspace/lab07
+          command: ["sh", "-c"]
+          args:
+            - |
+              out=/serving/models/$CANDIDATE
+              if [ -f "$out/lab07-model.json" ]; then echo "skipped training: $out already holds a model"; exit 0; fi
+              python -m lab07.train_candidate --comparison /lab06-run/comparison \
+                --variant "$VARIANT" --version "$CANDIDATE" --output "$out"
+          volumeMounts: &mounts
+            - {name: project, mountPath: /workspace}
+            - {name: serving, mountPath: /serving}
+            - {name: run, mountPath: /lab06-run, readOnly: true}   # never /run: it breaks the service-account token mount
+          resources:
+            requests: {memory: 512Mi}
+            limits: {memory: 1Gi}   # training peaked near 165 MiB
+      containers:
+        - name: promote
+          image: highrev-project:local
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef: {name: highrev-env}
+            - secretRef: {name: api-admin}   # ADMIN_TOKEN, for the API reload
+          env: *candidate
+          workingDir: /workspace
+          command: ["sh", "-c"]
+          args: ['bash scripts/promote.sh "$CANDIDATE"']
+          volumeMounts: *mounts
+          resources:
+            requests: {memory: 512Mi}
+            limits: {memory: 1Gi}
+      volumes:
+        - {name: project, persistentVolumeClaim: {claimName: project}}
+        - {name: serving, persistentVolumeClaim: {claimName: serving}}
+        - {name: run, persistentVolumeClaim: {claimName: run}}

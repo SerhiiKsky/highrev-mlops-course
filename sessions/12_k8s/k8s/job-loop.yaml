@@ -1,0 +1,61 @@
+# The served loop as one Job: one pod runs `scripts/loop.sh` over the project folder.
+# Supplied except the three blocks marked `# TODO 1`.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loop
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+spec:
+  # TODO 1 (b): how many times may Kubernetes retry a failed pod? Set backoffLimit, and
+  # write one comment line saying why (hint: what does `replay` do to a date it already logged?).
+
+  # TODO 1 (c): how long may the whole Job run before Kubernetes stops it?
+  # Set activeDeadlineSeconds: longer than a normal run, short enough to notice a hang.
+
+  template:
+    metadata:
+      labels: {app.kubernetes.io/part-of: highrev}
+    spec:
+      # TODO 1 (b, continued): restartPolicy for a pod that fails (a Job accepts Never or OnFailure).
+
+      # Runs once before the loop: make the labelled stream the loop will replay. It is skipped
+      # when the folder exists, so a second Job reaches `replay` and meets its guard.
+      initContainers:
+        - name: simulate
+          image: highrev-project:local
+          imagePullPolicy: Never
+          envFrom: [{configMapRef: {name: highrev-env}}]
+          env:
+            - {name: LOOP_TAG, value: l12}
+            - {name: START_DATE, value: "2026-11-01"}
+          workingDir: /workspace
+          command: ["sh", "-c"]
+          args:
+            - >-
+              [ -d data/05_serving/$LOOP_TAG/concept ] ||
+              python -m highrev.monitoring simulate --comparison /lab06-run/comparison
+              --incident concept --start-date $START_DATE --out data/05_serving/$LOOP_TAG
+          volumeMounts: &mounts
+            - {name: project, mountPath: /workspace}
+            - {name: serving, mountPath: /serving}
+            - {name: run, mountPath: /lab06-run, readOnly: true}   # never /run: it breaks the service-account token mount
+      containers:
+        - name: loop
+          image: highrev-project:local
+          imagePullPolicy: Never
+          envFrom: [{configMapRef: {name: highrev-env}}]
+          env:
+            - {name: LOOP_TAG, value: l12}
+          workingDir: /workspace
+          command: ["bash", "scripts/loop.sh"]
+          # TODO 1 (a): args = the scenario, then the six stages in the order that works:
+          #   args: ["concept", "<stage>", ...]   the stage names (a set, not the order): collect decide replay score track validate
+          volumeMounts: *mounts
+          resources:
+            requests: {memory: 512Mi}
+            limits: {memory: 1Gi}   # the loop peaked near 230 MiB
+      volumes:
+        - {name: project, persistentVolumeClaim: {claimName: project}}
+        - {name: serving, persistentVolumeClaim: {claimName: serving}}
+        - {name: run, persistentVolumeClaim: {claimName: run}}

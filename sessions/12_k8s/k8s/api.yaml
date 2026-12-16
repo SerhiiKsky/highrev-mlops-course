@@ -1,0 +1,67 @@
+# Supplied. The prediction API as a Deployment plus the Service `api`.
+# The Secret holds the admin token (same default as compose.yaml). Storage is `serving`
+# from volumes.yaml (a PVC claimed by name).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: api-admin
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+type: Opaque
+stringData:
+  ADMIN_TOKEN: local-admin-token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: api}
+  template:
+    metadata:
+      labels: {app: api, app.kubernetes.io/part-of: highrev}
+    spec:
+      containers:
+        - name: api
+          image: highrev-autogluon:local
+          imagePullPolicy: Never            # the image is local, never pulled
+          ports:
+            - containerPort: 10000
+          envFrom:
+            - secretRef: {name: api-admin}  # ADMIN_TOKEN
+          env:
+            - {name: SERVING_DIR, value: /serving}
+            # No model, no start: the pod crashes with the reason in `kubectl logs`
+            # instead of staying Running and never Ready.
+            - {name: STRICT_STARTUP, value: "1"}
+          volumeMounts:
+            - {name: serving, mountPath: /serving}   # model, pointer and prediction logs
+          readinessProbe:                   # "may I receive traffic?" (a model is loaded)
+            httpGet: {path: /ready, port: 10000}
+            periodSeconds: 5
+          livenessProbe:                    # "is the process alive?" else restart it
+            httpGet: {path: /health, port: 10000}
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          resources:
+            requests: {memory: 1Gi}
+            limits: {memory: 2Gi}
+      volumes:
+        - name: serving
+          persistentVolumeClaim: {claimName: serving}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+spec:
+  type: ClusterIP
+  selector: {app: api}
+  ports:
+    - {port: 10000, targetPort: 10000}

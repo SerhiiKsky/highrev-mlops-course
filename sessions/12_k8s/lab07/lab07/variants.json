@@ -1,0 +1,7 @@
+{
+  "A": {"label": "larger random forest", "hyperparameters": {"RF": {"n_estimators": 300}}},
+  "B": {"label": "extra trees", "hyperparameters": {"XT": {"n_estimators": 300}}},
+  "C": {"label": "shallow random forest", "hyperparameters": {"RF": {"n_estimators": 50, "max_depth": 8}}},
+  "D": {"label": "nearest neighbours", "hyperparameters": {"KNN": {"n_neighbors": 100, "weights": "distance"}}},
+  "E": {"label": "logistic regression", "hyperparameters": {"LR": {}}}
+}

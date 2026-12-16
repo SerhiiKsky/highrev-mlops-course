@@ -1,0 +1,34 @@
+# Supplied. The namespace, the settings every pod shares, and the door to MLflow.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+---
+# The same values as `x-job-environment` in compose.yaml. Pods read them with envFrom.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: highrev-env
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+data:
+  MLFLOW_TRACKING_URI: http://mlflow:5000
+  MLFLOW_HTTP_REQUEST_MAX_RETRIES: "0"   # fail at once when MLflow is unreachable
+  API_URL: http://api:10000
+  SERVING_DIR: /serving
+  GIT_PYTHON_REFRESH: quiet
+  COLUMNS: "160"
+  HOME: /tmp
+---
+# MLflow keeps running in Docker Compose. This name sends pods to the host.
+# The client writes http://mlflow:5000, so MLflow sees Host "mlflow:5000", which it allows.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+spec:
+  type: ExternalName
+  externalName: host.docker.internal
