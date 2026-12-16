@@ -1,0 +1,345 @@
+{
+  "uid": "highrev",
+  "title": "HighRev: service health and model quality",
+  "schemaVersion": 42,
+  "editable": false,
+  "timezone": "browser",
+  "time": {"from": "now-10m", "to": "now"},
+  "refresh": "5s",
+  "timepicker": {"hidden": true},
+  "panels": [
+    {
+      "id": 1,
+      "title": "SERVICE HEALTH: what the API can say about itself",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {"x": 0, "y": 0, "w": 24, "h": 1},
+      "panels": []
+    },
+    {
+      "id": 2,
+      "title": "Prediction requests per minute",
+      "type": "timeseries",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 1, "w": 8, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(http_requests_total{endpoint=~\"/predict.*\"}) or 0 * sum(http_requests_total)) - min_over_time((sum(http_requests_total{endpoint=~\"/predict.*\"}) or 0 * sum(http_requests_total))[1m:2s]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "none",
+          "decimals": 0,
+          "color": {"mode": "fixed", "fixedColor": "blue"},
+          "noValue": "no data from the API",
+          "custom": {"lineWidth": 3, "fillOpacity": 30, "showPoints": "never", "axisSoftMax": 25}
+        },
+        "overrides": []
+      },
+      "options": {"legend": {"showLegend": false}, "tooltip": {"mode": "single"}},
+      "description": "Now minus the lowest value in the window. Unlike increase(), this also counts a series whose first request falls inside the window; '0 * sum' stands for 'no request yet'."
+    },
+    {
+      "id": 3,
+      "title": "Requests (10 min)",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 8, "y": 1, "w": 4, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(http_requests_total{endpoint=~\"/predict.*\"}) or 0 * sum(http_requests_total)) - min_over_time((sum(http_requests_total{endpoint=~\"/predict.*\"}) or 0 * sum(http_requests_total))[10m:2s]))",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {"unit": "none", "decimals": 0, "color": {"mode": "fixed", "fixedColor": "blue"}, "noValue": "no API data"},
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["last"], "fields": "", "values": false},
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "text": {"valueSize": 64}
+      },
+      "description": "Now minus the lowest value in the window. Unlike increase(), this also counts a series whose first request falls inside the window; '0 * sum' stands for 'no request yet'."
+    },
+    {
+      "id": 4,
+      "title": "Failed (10 min)",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 12, "y": 1, "w": 4, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum(http_requests_total{endpoint=~\"/predict.*\", status!~\"2..\"}) or 0 * sum(http_requests_total)) - min_over_time((sum(http_requests_total{endpoint=~\"/predict.*\", status!~\"2..\"}) or 0 * sum(http_requests_total))[10m:2s])) / ((sum(http_requests_total{endpoint=~\"/predict.*\"}) or 0 * sum(http_requests_total)) - min_over_time((sum(http_requests_total{endpoint=~\"/predict.*\"}) or 0 * sum(http_requests_total))[10m:2s]))",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 0.01}]},
+          "mappings": [{"type": "special", "options": {"match": "nan", "result": {"text": "no traffic", "color": "#8e8e8e"}}}],
+          "noValue": "no API data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["last"], "fields": "", "values": false},
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "text": {"valueSize": 48}
+      },
+      "description": "Share of the prediction requests with a status other than 2xx. Red from 1%."
+    },
+    {
+      "id": 5,
+      "title": "p95 latency (10 min)",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 16, "y": 1, "w": 4, "h": 5},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, ((sum by (le) (http_request_duration_seconds_bucket{endpoint=~\"/predict.*\"}) or 0 * sum by (le) (http_request_duration_seconds_bucket)) - min_over_time((sum by (le) (http_request_duration_seconds_bucket{endpoint=~\"/predict.*\"}) or 0 * sum by (le) (http_request_duration_seconds_bucket))[10m:2s])))",
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]},
+          "mappings": [{"type": "special", "options": {"match": "nan", "result": {"text": "no traffic", "color": "#8e8e8e"}}}],
+          "noValue": "no API data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"calcs": ["last"], "fields": "", "values": false},
+        "colorMode": "background_solid",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "text": {"valueSize": 48}
+      },
+      "description": "95% of the prediction requests were at most this slow (estimated from the histogram buckets). Red from 1 s."
+    },
+    {
+      "id": 6,
+      "title": "Model served",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 20, "y": 1, "w": 4, "h": 5},
+      "targets": [{"refId": "A", "expr": "model_info", "instant": true, "legendFormat": "{{model_version}}"}],
+      "fieldConfig": {"defaults": {"color": {"mode": "fixed", "fixedColor": "blue"}, "noValue": "no model"}, "overrides": []},
+      "options": {
+        "reduceOptions": {"calcs": ["last"], "fields": "", "values": false},
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "name",
+        "text": {"titleSize": 40}
+      }
+    },
+    {
+      "id": 7,
+      "title": "MODEL QUALITY by serving date: known only after the labels arrive",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {"x": 0, "y": 6, "w": 24, "h": 1},
+      "panels": []
+    },
+    {
+      "id": 8,
+      "title": "ROC AUC (red: below the floor 0.65)",
+      "type": "bargauge",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 7, "w": 24, "h": 6},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(highrev_quality_roc_auc or NaN * highrev_quality_matched_rows, \"day\", \"$1\", \"serving_date\", \"[0-9]+-(.*)\")",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__data.fields.day}",
+          "mappings": [
+            {"type": "special", "options": {"match": "null", "result": {"text": "no labels yet", "color": "#8e8e8e"}}},
+            {"type": "special", "options": {"match": "nan", "result": {"text": "none", "color": "#8e8e8e"}}}
+          ],
+          "min": 0,
+          "max": 1,
+          "decimals": 2,
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "red", "value": null}, {"color": "green", "value": 0.65}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": true, "calcs": [], "fields": "", "limit": 40},
+        "orientation": "vertical",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizWidth": 40,
+        "maxVizWidth": 400,
+        "text": {"titleSize": 20, "valueSize": 26}
+      },
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "serving_date"}]}}],
+      "description": "'none': this date was pushed without a ROC AUC, because no label matched or it could not be computed. The floor is monitoring.roc_auc_floor in conf/base/parameters.yml."
+    },
+    {
+      "id": 9,
+      "title": "Drift share of the features (orange: a feature drifted)",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 13, "w": 24, "h": 2},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(highrev_quality_drift_share, \"day\", \"$1\", \"serving_date\", \"[0-9]+-(.*)\")",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__data.fields.day}",
+          "mappings": [{"type": "special", "options": {"match": "null", "result": {"text": "not pushed yet", "color": "#8e8e8e"}}}],
+          "unit": "percentunit",
+          "decimals": 0,
+          "color": {"mode": "thresholds"},
+          "thresholds": {"mode": "absolute", "steps": [{"color": "green", "value": null}, {"color": "orange", "value": 0.001}]}
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": true, "calcs": [], "fields": "", "limit": 40},
+        "orientation": "vertical",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "text": {"valueSize": 20}
+      },
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "serving_date"}]}}]
+    },
+    {
+      "id": 10,
+      "title": "Predictions with a label",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 15, "w": 24, "h": 2},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(highrev_quality_matched_rows, \"day\", \"$1\", \"serving_date\", \"[0-9]+-(.*)\")",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__data.fields.day}",
+          "mappings": [{"type": "special", "options": {"match": "null", "result": {"text": "not pushed yet", "color": "#8e8e8e"}}}],
+          "color": {"mode": "fixed", "fixedColor": "text"},
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": true, "calcs": [], "fields": "", "limit": 40},
+        "orientation": "vertical",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "text": {"valueSize": 20}
+      },
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "serving_date"}]}}]
+    },
+    {
+      "id": 11,
+      "title": "Predictions without a label",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 17, "w": 24, "h": 2},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(highrev_quality_unlabelled_rows, \"day\", \"$1\", \"serving_date\", \"[0-9]+-(.*)\")",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__data.fields.day}",
+          "mappings": [{"type": "special", "options": {"match": "null", "result": {"text": "not pushed yet", "color": "#8e8e8e"}}}],
+          "color": {"mode": "fixed", "fixedColor": "text"},
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": true, "calcs": [], "fields": "", "limit": 40},
+        "orientation": "vertical",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "text": {"valueSize": 20}
+      },
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "serving_date"}]}}]
+    },
+    {
+      "id": 12,
+      "title": "Predictions without a request id",
+      "type": "stat",
+      "datasource": {"type": "prometheus", "uid": "prometheus"},
+      "gridPos": {"x": 0, "y": 19, "w": 24, "h": 2},
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "label_replace(highrev_quality_null_id_rows, \"day\", \"$1\", \"serving_date\", \"[0-9]+-(.*)\")",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__data.fields.day}",
+          "mappings": [{"type": "special", "options": {"match": "null", "result": {"text": "not pushed yet", "color": "#8e8e8e"}}}],
+          "color": {"mode": "fixed", "fixedColor": "text"},
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {"values": true, "calcs": [], "fields": "", "limit": 40},
+        "orientation": "vertical",
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "text": {"valueSize": 20}
+      },
+      "transformations": [{"id": "sortBy", "options": {"sort": [{"field": "serving_date"}]}}]
+    }
+  ]
+}

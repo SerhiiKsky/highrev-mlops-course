@@ -1,0 +1,69 @@
+# Optional bonus: Prometheus, Grafana and Pushgateway beside the running HighRev system.
+# An addition to compose.yaml: it does not change mlflow or api, which must be running.
+#
+# Start (name the three services, so that nothing else is touched):
+#   docker compose -f compose.yaml -f compose.monitoring.yaml up -d --wait prometheus grafana pushgateway
+# Remove them again, with their data:
+#   docker compose -f compose.yaml -f compose.monitoring.yaml rm -sfv prometheus grafana pushgateway
+#
+# Grafana http://127.0.0.1:3000, Prometheus http://127.0.0.1:9090, Pushgateway http://127.0.0.1:9091.
+# Nothing is kept in a volume: every start is an empty dashboard.
+
+services:
+  prometheus:   # asks the API and the Pushgateway for their metrics every 2 seconds
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    tmpfs:
+      # The image declares a volume here; keep the data in memory instead (65534: its user).
+      - /prometheus:uid=65534,gid=65534
+    ports:
+      - "127.0.0.1:9090:9090"
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  pushgateway:   # keeps the last numbers that push_quality sent, until Prometheus reads them
+    image: prom/pushgateway:v1.11.5@sha256:bf6442633f6129d3e3f9861fa14c77bc012d74b33a1dd213d7b458b89ce3cc5d
+    ports:
+      - "127.0.0.1:9091:9091"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9091/-/ready"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  grafana:   # draws monitoring/grafana/dashboard.json from the data in Prometheus
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    environment:
+      # Everyone may look, nobody can log in; no admin user (admin/admin) is created.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      # No calls to the internet.
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_USERS_DEFAULT_THEME: light
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/dashboard.json
+    volumes:
+      - ./monitoring/grafana/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+      - ./monitoring/grafana/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ./monitoring/grafana/dashboard.json:/etc/grafana/dashboards/dashboard.json:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 40

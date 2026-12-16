@@ -1,0 +1,14 @@
+# What Prometheus reads, and how often. 2 seconds shows every change at once; 15 to 60 is usual.
+global:
+  scrape_interval: 2s
+  scrape_timeout: 2s
+
+scrape_configs:
+  - job_name: api   # GET /metrics of the prediction service: service health
+    static_configs:
+      - targets: ["api:10000"]
+
+  - job_name: pushgateway   # what push_quality sent: model quality per serving date
+    honor_labels: true      # keep the pushed label "job"; do not replace it by "pushgateway"
+    static_configs:
+      - targets: ["pushgateway:9091"]

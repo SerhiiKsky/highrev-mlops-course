@@ -1,0 +1,31 @@
+# Optional bonus: the quality push as a Job. It sends the scores of a served window to the
+# Pushgateway. Edit the --reports folder only if your loop run did not use the tag l12: it
+# is data/08_reporting/monitoring/served/<LOOP_TAG>-<scenario> (as written by scripts/loop.sh).
+# The gateway default http://pushgateway:9091 resolves through the Service of the same name.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: push-quality
+  namespace: highrev
+  labels: {app.kubernetes.io/part-of: highrev}
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels: {app.kubernetes.io/part-of: highrev}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: push
+          image: highrev-project:local
+          imagePullPolicy: Never
+          envFrom: [{configMapRef: {name: highrev-env}}]
+          workingDir: /workspace
+          command: ["python", "-m", "highrev.monitoring.push_quality"]
+          # l12 = LOOP_TAG of k8s/job-loop.yaml, concept = its scenario. Change l12 if you reran the loop with another tag.
+          args: ["--reports", "data/08_reporting/monitoring/served/l12-concept"]
+          volumeMounts:
+            - {name: project, mountPath: /workspace}
+      volumes:
+        - {name: project, persistentVolumeClaim: {claimName: project}}
